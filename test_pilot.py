@@ -29,3 +29,12 @@ class Tests(unittest.TestCase):
                           dict(title='Daily project board',state='open',body='same')]
         pilot.main()
         api.assert_called_once()
+
+    @patch('pilot.urllib.request.urlopen')
+    def test_model_request(self, send):
+        send.return_value.__enter__.return_value.read.return_value = b'{"choices":[]}'
+        self.assertEqual(pilot.model_request({'model':'example'},'dummy'),{'choices':[]})
+        request = send.call_args.args[0]
+        self.assertEqual(request.host, 'models.github.ai')
+        self.assertEqual(request.get_header('Authorization'), 'Bearer dummy')
+        self.assertEqual(request.get_method(), 'POST')

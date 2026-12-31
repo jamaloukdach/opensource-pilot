@@ -1,5 +1,7 @@
 import datetime as dt
 import base64
+import urllib.request
+import urllib.error
 import json
 import os
 import subprocess
@@ -43,6 +45,23 @@ def spotlight(day):
             f"\n{url}/commit/{commit['sha']}")
     return name, body
 
+def model_request(payload, token):
+    request = urllib.request.Request(
+        'https://models.github.ai/inference/chat/completions',
+        data=json.dumps(payload).encode(),
+        headers={'Authorization': 'Bearer ' + token,
+                 'Content-Type': 'application/json',
+                 'Accept': 'application/vnd.github+json',
+                 'X-GitHub-Api-Version': '2022-11-28'})
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f'GitHub Models returned HTTP {error.code}') from None
+    except json.JSONDecodeError:
+        raise RuntimeError('GitHub Models returned invalid JSON') from None
+
+
 def propose(name, day):
     # Generate an isolated example or small utility, never execute model output.
     token = os.getenv('MODEL_TOKEN')
@@ -54,7 +73,7 @@ def propose(name, day):
             '. Give reproducible manual test steps for '+PROJECTS[name][1])
     prompt = (task+' Use only Python standard library if coding. No network, shell, '
               'file writes or secrets. Include usage and expected results. Return raw file only.')
-    result = api('https://models.github.ai/inference/chat/completions',
+    result = model_request(
                  {'model':'openai/gpt-4.1-mini','messages':[{'role':'user','content':prompt}],
                   'max_tokens':1200},token)['choices'][0]
     if result['finish_reason'] != 'stop':
