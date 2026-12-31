@@ -1,0 +1,31 @@
+import unittest
+from unittest.mock import patch
+import pilot
+
+class Tests(unittest.TestCase):
+    @patch('pilot.api')
+    def test_visibility(self, api):
+        def response(path):
+            if '?' in path:
+                return [dict(commit=dict(committer=dict(date='2026-01-01')),sha='abc')]
+            return dict(visibility='public' if path.endswith('sabili') else 'private',
+                        full_name=path[6:],archived=False)
+        api.side_effect=response
+        name, text=pilot.spotlight(pilot.dt.date.today())
+        self.assertEqual(name,'sabili')
+        self.assertIn('/commit/abc',text)
+
+    @patch('pilot.api',return_value=dict(visibility='private'))
+    def test_private(self,api):
+        with self.assertRaises(RuntimeError):
+            pilot.spotlight(pilot.dt.date.today())
+
+    @patch.dict('os.environ',dict(GITHUB_REPOSITORY=pilot.HUB,GITHUB_EVENT_NAME='schedule',MODEL_TOKEN=''))
+    @patch('pilot.spotlight',return_value=('projects','same'))
+    @patch('pilot.Path')
+    @patch('pilot.api')
+    def test_repeat(self,api,path,spot):
+        api.return_value=[dict(title='Project spotlight · projects'),
+                          dict(title='Daily project board',state='open',body='same')]
+        pilot.main()
+        api.assert_called_once()
