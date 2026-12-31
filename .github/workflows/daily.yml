@@ -1,0 +1,31 @@
+name: Daily pilot
+on:
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+  models: read
+concurrency: daily-pilot
+jobs:
+  daily:
+    if: github.repository == 'jamaloukdach/opensource-pilot' && github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest
+      - run: python3 pilot.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODEL_TOKEN: ${{ vars.ENABLE_MODELS == 'yes' && github.token || '' }}
+          GH_AGENT_TOKEN: ${{ github.event_name == 'schedule' && secrets.GH_AGENT_TOKEN || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: daily-drafts
+          path: out/
+          retention-days: 7
