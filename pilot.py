@@ -73,9 +73,18 @@ def propose(name, day):
             '. Give reproducible manual test steps for '+PROJECTS[name][1])
     prompt = (task+' Use only Python standard library if coding. No network, shell, '
               'file writes or secrets. Include usage and expected results. Return raw file only.')
-    result = model_request(
-                 {'model':'openai/gpt-4.1-mini','messages':[{'role':'user','content':prompt}],
-                  'max_tokens':1200},token)['choices'][0]
+    try:
+        response = model_request({
+            'model': 'openai/gpt-4.1-mini',
+            'messages': [{'role': 'user', 'content': prompt}],
+            'max_tokens': 1200,
+            'stream': False,
+        }, token)
+        result = response['choices'][0]
+    except (RuntimeError, OSError, KeyError, IndexError, TypeError) as error:
+        reason = str(error) if isinstance(error, RuntimeError) else type(error).__name__
+        print(f'::warning::AI draft skipped ({reason}). Spotlight only.')
+        return
     if result['finish_reason'] != 'stop':
         raise ValueError('Incomplete proposal')
     content = result['message']['content'].strip()

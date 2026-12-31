@@ -38,3 +38,12 @@ class Tests(unittest.TestCase):
         self.assertEqual(request.host, 'models.github.ai')
         self.assertEqual(request.get_header('Authorization'), 'Bearer dummy')
         self.assertEqual(request.get_method(), 'POST')
+
+    @patch.dict('os.environ', dict(MODEL_TOKEN='dummy', GH_AGENT_TOKEN='dummy'))
+    @patch('pilot.api')
+    @patch('pilot.model_request', side_effect=RuntimeError('invalid JSON'))
+    @patch('builtins.print')
+    def test_model_unavailable(self, log, model, api):
+        pilot.propose('projects', pilot.dt.date.today())
+        api.assert_not_called()
+        self.assertIn('::warning::AI draft skipped', log.call_args.args[0])
